@@ -4,7 +4,33 @@ A college mini-project that classifies Hindi written in Roman script mixed with 
 
 Hinglish is difficult because it has no standard spelling (for example, `bahut`, `bohot`, and `bht`), is code-mixed, and often uses slang, negation, sarcasm, and emojis.
 
-> **Project status: complete.** Results below are from real SentiMix Hinglish train/dev data, re-split with a fixed 70/15/15 stratified split. The bundled 30-row sample remains smoke-test-only and must never be reported as project performance.
+The Streamlit app supports single comments and CSV batch predictions. Model
+scores are not guarantees of correctness; mixed sentiment, sarcasm and spelling
+variation can still produce errors.
+
+## Quick start (Windows PowerShell)
+
+From the project folder, create the app environment and download the default
+Indic Sentiment model. Model files are not stored in this repository, and the
+first setup requires an internet connection and disk space for PyTorch and the
+model.
+
+```powershell
+python -m venv .candidate-venv
+.candidate-venv\Scripts\python.exe -m pip install -r requirements-app.txt
+.candidate-venv\Scripts\python.exe -c "from huggingface_hub import snapshot_download; snapshot_download('CobuildX-AI/cbx-indic-sentiment-classifier-58M', local_dir='models/cbx_indic_58m', allow_patterns=['*.json','*.safetensors','*.py','LICENSE','NOTICE'])"
+.candidate-venv\Scripts\python.exe -m streamlit run app/streamlit_app.py
+```
+
+Open the local URL printed by Streamlit, normally http://localhost:8501.
+For batch prediction, upload a CSV with a `text` column; try the included
+[`batch_prediction_examples.csv`](data/sample/batch_prediction_examples.csv).
+Download the results using **Download predictions CSV**. Empty rows are kept
+and marked as skipped in the `prediction_status` column.
+
+The original training tools use the separate `requirements.txt` environment.
+Raw datasets, processed data, checkpoints and evaluation artifacts are not
+included in the repository.
 
 ## Architecture
 
@@ -201,20 +227,14 @@ Karbhari Adeeb and coauthors (2026), licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Text was cleaned,
 duplicates and conflicting labels removed, and the data split before training.
 Reproduce the experiment with `python -m scripts.train_hinglish_dataset` after
-placing `Hinglish.csv` in `data/raw/`. Metrics are in
+placing `Hinglish.csv` in `data/raw/` and creating the original logistic
+regression checkpoint with the baseline training workflow above. Metrics are in
 `results/mendeley_metrics.json`. Scores are specific to this dataset and do
 not guarantee performance in other domains.
 
-Run the app with:
-
-```powershell
-streamlit run app/streamlit_app.py
-```
-
-Open http://localhost:8501. Select any locally available model, enter a
-Hinglish comment or click an example, and inspect its confidence chart. Batch
-mode accepts a CSV containing a text column and provides a predictions download.
-Blank or invalid rows are included in the download with a skipped status.
+Select an available model, enter a Hinglish comment or click an example, and
+inspect its sentiment scores. Batch mode accepts a CSV containing a `text`
+column and provides a predictions download.
 
 ## Windows convenience script
 
