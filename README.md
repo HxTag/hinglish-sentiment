@@ -173,6 +173,38 @@ hinglish-sentiment/
 
 ## Streamlit app
 
+For short, everyday code-mixed comments, the optional Indic Sentiment model is
+available when its local files and compatible environment are installed. It is
+the [CobuildX Indic sentiment classifier (58M)](https://huggingface.co/CobuildX-AI/cbx-indic-sentiment-classifier-58M)
+(Apache-2.0). It performed better on a small set of short examples, but scored
+0.443 macro-F1 against 0.803 for Mendeley Hinglish on this project's 407-row
+Mendeley test split. The datasets use different sentiment conventions; neither
+result establishes general performance. Its model scores are not calibrated.
+
+The Indic model uses a separate app environment because it needs newer
+Transformers than the training environment. Set it up in PowerShell:
+
+```powershell
+python -m venv .candidate-venv
+.candidate-venv\Scripts\python.exe -m pip install -r requirements-app.txt
+.candidate-venv\Scripts\python.exe -c "from huggingface_hub import snapshot_download; snapshot_download('CobuildX-AI/cbx-indic-sentiment-classifier-58M', local_dir='models/cbx_indic_58m', allow_patterns=['*.json','*.safetensors','*.py','LICENSE','NOTICE'])"
+.candidate-venv\Scripts\python.exe -m streamlit run app/streamlit_app.py
+```
+
+This downloads the model's Apache-2.0 licensed files. The existing
+`requirements.txt` is for the original training workflows and does not
+enable Indic Sentiment in the app.
+
+The `mendeley_hinglish` model is trained on the
+[Hinglish_dataset](https://data.mendeley.com/datasets/wtp7htm3ss/1) by Adeeb
+Karbhari Adeeb and coauthors (2026), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Text was cleaned,
+duplicates and conflicting labels removed, and the data split before training.
+Reproduce the experiment with `python -m scripts.train_hinglish_dataset` after
+placing `Hinglish.csv` in `data/raw/`. Metrics are in
+`results/mendeley_metrics.json`. Scores are specific to this dataset and do
+not guarantee performance in other domains.
+
 Run the app with:
 
 ```powershell
@@ -182,6 +214,7 @@ streamlit run app/streamlit_app.py
 Open http://localhost:8501. Select any locally available model, enter a
 Hinglish comment or click an example, and inspect its confidence chart. Batch
 mode accepts a CSV containing a text column and provides a predictions download.
+Blank or invalid rows are included in the download with a skipped status.
 
 ## Windows convenience script
 

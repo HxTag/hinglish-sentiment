@@ -1,0 +1,13 @@
+# Separate app environment; training keeps its original requirements.txt.
+pandas==2.2.3
+numpy==2.1.3
+PyYAML==6.0.2
+emoji==2.14.0
+scikit-learn==1.5.2
+matplotlib==3.9.2
+seaborn==0.13.2
+torch==2.5.1
+transformers==5.0.0
+accelerate==1.12.0
+streamlit==1.40.1
+pytest==8.3.3

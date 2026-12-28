@@ -13,9 +13,9 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.predict import available_models, load_predictor, predict_text
+from src.batch_predict import MAX_INPUT_CHARS, predict_batch
 
 CONFIG_PATH = PROJECT_ROOT / "config.yaml"
-MAX_INPUT_CHARS = 2_000
 EXAMPLES = [
     "Movie ekdum mast thi, paisa vasool!",
     "Yaar service bahut slow thi, mood kharab ho gaya.",
@@ -51,19 +51,26 @@ def render_prediction(text: str, predictor: dict) -> None:
         st.warning(str(error))
         return
     st.subheader(f"Prediction: {result.label.title()}")
-    st.progress(int(result.confidence * 100), text=f"Confidence: {result.confidence:.1%}")
-    st.bar_chart(pd.DataFrame.from_dict(result.probabilities, orient="index", columns=["confidence"]))
-    st.caption(f"Cleaned text: {result.cleaned_text}")
+    st.caption("Model score for each sentiment")
+    for label in ("positive", "negative", "neutral"):
+        score = result.probabilities[label]
+        st.progress(float(score), text=f"{label.title()}: {score:.1%}")
+    st.caption("These are model scores, not a guarantee that the prediction is correct.")
+    if predictor["type"] != "indic":
+        st.caption(f"Cleaned text: {result.cleaned_text}")
 
 
-available = available_models(CONFIG_PATH)
+installed = available_models(CONFIG_PATH)
+available = {name: installed[name] for name in ("indic_sentiment", "mendeley_hinglish") if name in installed}
 if not available:
-    st.error("No trained models were found. Train a baseline model first.")
+    st.error("No supported models were found. Run the Mendeley training script or set up the Indic model.")
     st.stop()
 
 with st.sidebar:
     st.header("Model")
     selected = st.selectbox("Choose a trained model", list(available), format_func=lambda item: item.replace("_", " ").title())
+    if selected == "indic_sentiment":
+        st.caption("Designed for everyday multilingual text. It can disagree with dataset labels and still make mistakes.")
     st.caption("Only locally available model files are listed.")
     st.divider()
     st.caption("Long comments are truncated to the selected model's configured maximum length.")
@@ -85,15 +92,11 @@ st.subheader("Batch prediction")
 uploaded = st.file_uploader("Upload a CSV with a text column", type="csv")
 if uploaded is not None:
     try:
-        batch = pd.read_csv(uploaded)
-        if "text" not in batch.columns:
-            raise ValueError("The uploaded CSV needs a column named text.")
-        if len(batch) > 10_000:
-            raise ValueError("Batch uploads are limited to 10,000 rows.")
-        predictions = [predict_text(str(value)[:MAX_INPUT_CHARS], predictor, CONFIG_PATH) for value in batch["text"].fillna("")]
-        batch["predicted_label"] = [item.label for item in predictions]
-        batch["confidence"] = [item.confidence for item in predictions]
-        batch["cleaned_text"] = [item.cleaned_text for item in predictions]
+        batch = pd.read_csv(uploaded, skip_blank_lines=False)
+        batch = predict_batch(batch, predictor, CONFIG_PATH)
+        skipped = batch["prediction_status"].str.startswith("Skipped:").sum()
+        if skipped:
+            st.warning(f"{skipped} row(s) were skipped. See prediction_status in the results.")
         st.dataframe(batch.head(20), use_container_width=True)
         st.download_button("Download predictions CSV", batch.to_csv(index=False).encode("utf-8"), "hinglish_sentiment_predictions.csv", "text/csv")
     except (ValueError, UnicodeDecodeError) as error:

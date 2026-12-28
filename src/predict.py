@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import importlib.util
+from importlib.metadata import version
 import pickle
 import re
 from dataclasses import dataclass
@@ -40,7 +42,13 @@ def available_models(config_path: str | Path = "config.yaml") -> dict[str, Path]
     config = load_config(config_path)
     models_dir = Path(config["paths"]["models_dir"])
     available: dict[str, Path] = {}
-    for name in ("logistic_regression", "linear_svm"):
+    if int(version("transformers").split(".")[0]) >= 5:
+        for directory in ("cbx_indic_58m", "cbx_indic_candidate"):
+            indic_path = models_dir / directory
+            if all((indic_path / file).exists() for file in ("cbx_sentiment.py", "cbx_config.json", "model.safetensors", "tokenizer.json")):
+                available["indic_sentiment"] = indic_path
+                break
+    for name in ("mendeley_hinglish", "logistic_regression", "linear_svm"):
         path = models_dir / f"{name}.pkl"
         if path.exists():
             available[name] = path
@@ -73,7 +81,12 @@ def load_predictor(model_name: str, config_path: str | Path = "config.yaml") -> 
     if model_name not in available:
         raise FileNotFoundError(f"Model {model_name!r} is not available locally.")
     path, labels = available[model_name], list(config["label_order"])
-    if model_name in {"logistic_regression", "linear_svm"}:
+    if model_name == "indic_sentiment":
+        spec = importlib.util.spec_from_file_location("cbx_sentiment", path / "cbx_sentiment.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return {"type": "indic", "model": module.SentimentClassifier(path, device="cpu"), "labels": labels}
+    if model_name in {"mendeley_hinglish", "logistic_regression", "linear_svm"}:
         with path.open("rb") as handle:
             bundle = pickle.load(handle)
         return {"type": "baseline", "features": bundle["features"], "model": bundle["model"], "labels": bundle["labels"]}
@@ -99,7 +112,10 @@ def predict_text(text: str, predictor: dict[str, Any], config_path: str | Path =
     if not cleaned:
         raise ValueError("Enter text containing at least one word after cleaning.")
     labels = list(config["label_order"])
-    if predictor["type"] == "baseline":
+    if predictor["type"] == "indic":
+        result = predictor["model"].classify(text)
+        probabilities = {label: float(result["scores"][label]) for label in labels}
+    elif predictor["type"] == "baseline":
         matrix = predictor["features"].transform([cleaned])
         model = predictor["model"]
         if hasattr(model, "predict_proba"):
